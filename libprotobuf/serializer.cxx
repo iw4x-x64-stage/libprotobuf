@@ -17,6 +17,8 @@ using namespace std;
 
 namespace protobuf
 {
+  using std::ranges::is_sorted;
+
   namespace
   {
     // We write floating point values as their raw bits, which the encoding
@@ -222,7 +224,7 @@ namespace protobuf
     // Scopes are nested and so their positions are ascending, with the
     // innermost within what has been written so far.
     //
-    return ranges::is_sorted (scopes_, {}, &scope::position) &&
+    return is_sorted (scopes_, {}, &scope::position) &&
            (scopes_.empty () || scopes_.back ().position <= out_.size ());
   }
 
