@@ -7,8 +7,10 @@
 #include <cstddef>     // size_t
 #include <cstdint>     // uint8_t, uint32_t
 #include <utility>     // forward()
+#include <concepts>    // derived_from
 #include <iterator>    // output_iterator
-#include <stdexcept>   // invalid_argument
+#include <exception>   // exception
+#include <stdexcept>   // logic_error, invalid_argument, runtime_error, etc
 #include <string_view>
 
 #include <libprotobuf/export.hxx>
@@ -24,6 +26,35 @@
 //
 namespace protobuf
 {
+  // Standard exception with the message formatted from the arguments, for
+  // example:
+  //
+  // throw invalid_argument ("invalid wire type {}", t);
+  //
+  // Note that an alias below doesn't match the std:: exception that the
+  // standard library throws. So catch the std:: type unless only we can
+  // throw it.
+  //
+  template <std::derived_from<std::exception> E>
+  class formattable_exception: public E
+  {
+  public:
+    template <std::formattable<char>... A>
+    explicit
+    formattable_exception (std::format_string<A...> f, A&&... a)
+      : E (std::format (f, std::forward<A> (a)...)) {}
+  };
+
+  using logic_error      = formattable_exception<std::logic_error>;
+  using invalid_argument = formattable_exception<std::invalid_argument>;
+  using domain_error     = formattable_exception<std::domain_error>;
+  using length_error     = formattable_exception<std::length_error>;
+  using out_of_range     = formattable_exception<std::out_of_range>;
+  using runtime_error    = formattable_exception<std::runtime_error>;
+  using range_error      = formattable_exception<std::range_error>;
+  using overflow_error   = formattable_exception<std::overflow_error>;
+  using underflow_error  = formattable_exception<std::underflow_error>;
+
   // Field wire type with the names from the encoding specification.
   //
   // A varint is a little-endian base 128 integer: seven bits per byte with
@@ -61,15 +92,14 @@ namespace protobuf
   // Note that the class has only inline members and so isn't exported (see
   // export.hxx for the reason).
   //
-  class invalid_input: public std::invalid_argument
+  class invalid_input: public invalid_argument
   {
   public:
     std::size_t position;
 
     template <std::formattable<char>... A>
     invalid_input (std::size_t p, std::format_string<A...> f, A&&... a)
-      : std::invalid_argument (std::format (f, std::forward<A> (a)...)),
-        position (p) {}
+      : formattable_exception (f, std::forward<A> (a)...), position (p) {}
   };
 
   // Thrown by the serializer on a value that cannot be serialized, such as a
@@ -81,13 +111,10 @@ namespace protobuf
   // Note that the class has only inline members and so isn't exported (see
   // export.hxx for the reason).
   //
-  class invalid_output: public std::invalid_argument
+  class invalid_output: public invalid_argument
   {
   public:
-    template <std::formattable<char>... A>
-    explicit
-    invalid_output (std::format_string<A...> f, A&&... a)
-      : std::invalid_argument (std::format (f, std::forward<A> (a)...)) {}
+    using formattable_exception::formattable_exception;
   };
 }
 
